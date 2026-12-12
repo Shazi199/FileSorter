@@ -20,6 +20,14 @@ FileSorter：本地桌面 GUI 应用，帮助使用 SD 卡 / U 盘在 MP3 播放
 - 格式化: `cargo fmt --all`（CI 检查用 `cargo fmt --all -- --check`）
 - 文档: `cargo doc --no-deps --open`
 
+## 打包单 exe
+
+- 产物：`cargo build --release` → `target/release/filesorter.exe`（约 11 MB）
+- `.cargo/config.toml` 开了 `-C target-feature=+crt-static`，静态链接 CRT，**产物不依赖 VC++ 运行库**（不 import `VCRUNTIME140.dll` 和 `api-ms-win-crt-*`），只剩 Windows 自带系统 DLL，可以单独拷走双击运行
+- 指定 target 构建用 `cargo build --release --target x86_64-pc-windows-msvc`；cargo 在指定 `--target` 时只读 `target.<triple>.rustflags`，所以 config 里两处都写了同一组 flags
+- 验证依赖：`dumpbin /dependents target\release\filesorter.exe`，只应看到 kernel32/user32/gdi32/opengl32 等系统 DLL
+- 打包产物不进 git：`.gitignore` 已忽略 `/dist/`
+
 ## Project layout
 
 - `src/main.rs` — 应用入口：创建 egui 窗口并进入事件循环

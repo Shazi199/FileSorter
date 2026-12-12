@@ -1,0 +1,10 @@
+# 静态链接 CRT：产出的 exe 不再依赖 VC++ 运行库（VCRUNTIME140.dll / api-ms-win-crt-*），
+# 可以单独拷到任何 Windows 10/11 电脑上双击运行，不需要先装运行库。
+#
+# 注意：cargo 只在「未指定 --target」时读 build.rustflags，指定 --target 时只读
+# target.<triple>.rustflags，所以两处都要写，命令行加不加 --target 都生效。
+[build]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
