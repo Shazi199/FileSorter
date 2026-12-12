@@ -3,10 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use windows::core::PCWSTR;
-use windows::Win32::Storage::FileSystem::{
-    GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN, FILE_FLAGS_AND_ATTRIBUTES,
-};
+use super::winapi;
 
 /// 设置或取消隐藏属性。
 ///
@@ -14,16 +11,19 @@ use windows::Win32::Storage::FileSystem::{
 pub fn set_hidden(path: &Path, hidden: bool) -> io::Result<()> {
     let text = path.to_string_lossy();
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-    let current = unsafe { GetFileAttributesW(PCWSTR(wide.as_ptr())) };
-    if current == u32::MAX {
+    let current = unsafe { winapi::get_file_attributes(wide.as_ptr()) };
+    if current == winapi::INVALID_FILE_ATTRIBUTES {
         return Err(io::Error::last_os_error());
     }
     let mut attributes = current;
     if hidden {
-        attributes |= FILE_ATTRIBUTE_HIDDEN.0;
+        attributes |= winapi::FILE_ATTRIBUTE_HIDDEN;
     } else {
-        attributes &= !FILE_ATTRIBUTE_HIDDEN.0;
+        attributes &= !winapi::FILE_ATTRIBUTE_HIDDEN;
     }
-    unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(attributes)) }
-        .map_err(|err| io::Error::other(err.to_string()))
+    if unsafe { winapi::set_file_attributes(wide.as_ptr(), attributes) } {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
 }

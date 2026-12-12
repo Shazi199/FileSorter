@@ -14,10 +14,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
         return;
     }
 
-    egui::Frame::new()
+    egui::Frame::default()
         .fill(ui.visuals().extreme_bg_color)
-        .inner_margin(egui::Margin::same(6))
-        .corner_radius(4.0)
+        .inner_margin(6.0)
+        .rounding(4.0)
         .show(ui, |ui| {
             ui.add(
                 egui::Label::new(

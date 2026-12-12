@@ -1,0 +1,6 @@
+# Win7 兼容分支专用工具链。
+#
+# Rust 1.78 起标准库静态依赖 api-ms-win-core-synch-l1-2-0.dll（Win8 才有的 API 集合），
+# Windows 7 上没有这个 DLL，程序会在加载阶段直接失败。1.77 是最后一个支持 Win7 的版本。
+[toolchain]
+channel = "1.77"

@@ -64,17 +64,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                         egui::RichText::new(&name)
                     };
                     // add_sized 会把内容居中，这里用固定宽度的容器保证左对齐
-                    egui::Frame::new()
-                        .inner_margin(egui::Margin::same(0))
-                        .show(ui, |ui| {
-                            ui.set_width(name_width);
-                            ui.add(
-                                egui::Label::new(text)
-                                    .truncate()
-                                    .sense(egui::Sense::hover()),
-                            )
-                            .on_hover_text(name.clone());
-                        });
+                    egui::Frame::default().inner_margin(0.0).show(ui, |ui| {
+                        ui.set_width(name_width);
+                        ui.add(
+                            egui::Label::new(text)
+                                .truncate()
+                                .sense(egui::Sense::hover()),
+                        )
+                        .on_hover_text(name.clone());
+                    });
                     ui.label(format_size(size));
 
                     ui.horizontal(|ui| {

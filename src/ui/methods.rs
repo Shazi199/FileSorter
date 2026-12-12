@@ -10,10 +10,10 @@ use super::app::App;
 pub fn show(ui: &mut egui::Ui, app: &mut App) {
     let methods_before = app.methods;
 
-    egui::Frame::new()
+    egui::Frame::default()
         .fill(egui::Color32::from_rgb(250, 251, 252))
-        .inner_margin(egui::Margin::same(8))
-        .corner_radius(4.0)
+        .inner_margin(8.0)
+        .rounding(4.0)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
         .show(ui, |ui| {
             ui.horizontal(|ui| {

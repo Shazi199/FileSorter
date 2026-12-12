@@ -53,6 +53,17 @@ FileSorter：本地桌面 GUI 应用，帮助使用 SD 卡 / U 盘在 MP3 播放
 7. **固定列宽必须自适应**：窗口变窄时固定宽度会把右侧按钮挤出可视区。本项目文件名列按 `ui.available_width()` 动态算，并留出按钮区的固定宽度。
 8. **浅色主题 + 放大字号**：目标用户是普通用户，egui 默认深色主题的灰色文字对比度太低。用 `ctx.set_theme(ThemePreference::Light)` + `style_mut_of` 放大 `TextStyle::Body/Button` 字号。
 
+## Windows 7 兼容分支
+
+- 分支：`feature/win7-compat`，工具链固定 1.77（见 `rust-toolchain.toml`）
+- 为什么新版跑不了：Rust 1.78 起标准库静态导入 `api-ms-win-core-synch-l1-2-0.dll`（Win8 才有的 API 集合），Win7 上程序在加载阶段就失败；egui/eframe 0.38 的 MSRV 是 1.95，也用不了
+- 依赖栈降级到 egui/eframe 0.29.1 + winit 0.30 + rodio 0.19，`Cargo.lock` 里锁了一批 MSRV 兼容版本，别随便 `cargo update`
+- 渲染走 glow（OpenGL）后端：wgpu 的 DX12 后端需要 Windows 10；egui_glow 0.29 支持 GLSL 1.20，即 OpenGL 2.0 起步
+- 中文靠系统字体：egui 0.29 没有系统字体支持（egui 0.31 才有），启动时从 `%WINDIR%\Fonts` 读 simhei.ttf 等注册成后备字体
+- 不再用 `windows` crate：`fsops/winapi.rs` 直接声明 kernel32 函数，避免 `windows-result` 把 WinRT API 集合链进来
+- 构建：`cargo build --release` → `target/release/filesorter.exe`，只依赖 Windows 系统 DLL（无 VCRUNTIME140.dll、无 api-ms-win-*）
+- 已知差异：应用内播放用 rodio 0.19，只支持 mp3/wav/flac/vorbis，aac/m4a 会回退到系统默认播放器
+
 ## 领域约定（改动相关代码前务必了解）
 
 - **目录项顺序只在 FAT/exFAT 生效**：靠"移入工作目录内的临时目录再按目标顺序移回"实现。NTFS 按文件名排序，该技巧无效，遇到 NTFS 必须跳过并提示用户改用编号或时间。

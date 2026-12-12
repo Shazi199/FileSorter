@@ -267,7 +267,7 @@ impl App {
     /// 读取工作目录下的 `.sortinfo`，恢复顺序、删除标记与设置。
     fn restore_sortinfo(&mut self) {
         let path = self.working_dir.join(SORTINFO_FILE_NAME);
-        let Ok(text) = fs::read_to_string(&path) else {
+        let Ok(text) = fs::read_to_string(path) else {
             return;
         };
         let Some(info) = SortInfo::from_json(&text) else {
@@ -350,7 +350,7 @@ impl App {
         let Some(name) = self.tracks.items.get(index).map(|item| item.name.clone()) else {
             return;
         };
-        let path = self.working_dir.join(&name);
+        let path = self.working_dir.join(name);
         match self.player.toggle(&path) {
             Ok(Playback::Playing(name)) => self.status = format!("正在播放 {name}"),
             Ok(Playback::OpenedExternally(name)) => {
@@ -368,92 +368,11 @@ impl eframe::App for App {
         visuals.window_fill().to_normalized_gamma_f32()
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_events();
         self.tick_sortinfo();
 
-        let status = self.status.clone();
-        let phase = self
-            .phase
-            .map(|phase| (phase.label(), self.progress_done, self.progress_total));
-        let border = ui.style().visuals.widgets.noninteractive.bg_stroke;
-        let sidebar_fill = egui::Color32::from_rgb(233, 237, 242);
-        let card_fill = egui::Color32::from_rgb(250, 251, 252);
-
-        // 左右两块区域自己算矩形：egui 0.38 的面板不会收缩父区域，兄弟面板会重叠。
-        let available = ui.available_rect_before_wrap();
-        let sidebar_width = 320.0_f32.min(available.width() * 0.4);
-        let gap = 8.0;
-        let sidebar_rect =
-            egui::Rect::from_min_size(available.min, egui::vec2(sidebar_width, available.height()));
-        let main_rect = egui::Rect::from_min_max(
-            egui::pos2(sidebar_rect.max.x + gap, available.min.y),
-            available.max,
-        );
-
-        // 左侧：驱动器与工作目录
-        let mut sidebar_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt("sidebar")
-                .max_rect(sidebar_rect)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        egui::Frame::new()
-            .fill(sidebar_fill)
-            .inner_margin(egui::Margin::same(10))
-            .corner_radius(6.0)
-            .stroke(border)
-            .show(&mut sidebar_ui, |ui| {
-                drives::show(ui, self);
-                ui.add_space(6.0);
-                ui.separator();
-                ui.add_space(6.0);
-                browser::show(ui, self);
-            });
-
-        // 右侧：整理方式与曲目列表
-        let mut main_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt("main")
-                .max_rect(main_rect)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        methods::show(&mut main_ui, self);
-
-        // 状态栏固定贴在底部，曲目列表占中间剩下的区域
-        // （不能用 bottom_up 布局：它会把光标推到最底部，后面的内容会画到窗口外）
-        let status_height = 34.0;
-        let status_rect = egui::Rect::from_min_size(
-            egui::pos2(main_rect.min.x, main_rect.max.y - status_height),
-            egui::vec2(main_rect.width(), status_height),
-        );
-        let tracks_top = (main_ui.min_rect().max.y + 4.0).min(status_rect.min.y - 4.0);
-        let tracks_rect = egui::Rect::from_min_max(
-            egui::pos2(main_rect.min.x, tracks_top),
-            egui::pos2(main_rect.max.x, status_rect.min.y - 4.0),
-        );
-
-        let mut tracks_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt("track_area")
-                .max_rect(tracks_rect)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        tracks::show(&mut tracks_ui, self);
-
-        let mut status_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt("status_area")
-                .max_rect(status_rect)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        egui::Frame::new()
-            .fill(card_fill)
-            .inner_margin(egui::Margin::same(6))
-            .corner_radius(4.0)
-            .show(&mut status_ui, |ui| status_bar(ui, &status, phase));
-
-        methods::show_confirm(ui.ctx(), self);
+        egui::CentralPanel::default().show(ctx, |ui| self.layout(ui));
     }
 }
 
@@ -506,4 +425,92 @@ fn summarize(report: &ApplyReport) -> String {
         text.push_str(&format!("；{} 处失败", report.errors.len()));
     }
     text
+}
+
+impl App {
+    /// 界面布局：左侧驱动器与工作目录，右侧整理方式与曲目列表，底部状态栏。
+    fn layout(&mut self, ui: &mut egui::Ui) {
+        let status = self.status.clone();
+        let phase = self
+            .phase
+            .map(|phase| (phase.label(), self.progress_done, self.progress_total));
+        let border = ui.style().visuals.widgets.noninteractive.bg_stroke;
+        let sidebar_fill = egui::Color32::from_rgb(233, 237, 242);
+        let card_fill = egui::Color32::from_rgb(250, 251, 252);
+
+        // 左右两块区域自己算矩形：egui 0.38 的面板不会收缩父区域，兄弟面板会重叠。
+        let available = ui.available_rect_before_wrap();
+        let sidebar_width = 320.0_f32.min(available.width() * 0.4);
+        let gap = 8.0;
+        let sidebar_rect =
+            egui::Rect::from_min_size(available.min, egui::vec2(sidebar_width, available.height()));
+        let main_rect = egui::Rect::from_min_max(
+            egui::pos2(sidebar_rect.max.x + gap, available.min.y),
+            available.max,
+        );
+
+        // 左侧：驱动器与工作目录
+        let mut sidebar_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("sidebar")
+                .max_rect(sidebar_rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        egui::Frame::default()
+            .fill(sidebar_fill)
+            .inner_margin(10.0)
+            .rounding(6.0)
+            .stroke(border)
+            .show(&mut sidebar_ui, |ui| {
+                drives::show(ui, self);
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(6.0);
+                browser::show(ui, self);
+            });
+
+        // 右侧：整理方式与曲目列表
+        let mut main_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("main")
+                .max_rect(main_rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        methods::show(&mut main_ui, self);
+
+        // 状态栏固定贴在底部，曲目列表占中间剩下的区域
+        // （不能用 bottom_up 布局：它会把光标推到最底部，后面的内容会画到窗口外）
+        let status_height = 34.0;
+        let status_rect = egui::Rect::from_min_size(
+            egui::pos2(main_rect.min.x, main_rect.max.y - status_height),
+            egui::vec2(main_rect.width(), status_height),
+        );
+        let tracks_top = (main_ui.min_rect().max.y + 4.0).min(status_rect.min.y - 4.0);
+        let tracks_rect = egui::Rect::from_min_max(
+            egui::pos2(main_rect.min.x, tracks_top),
+            egui::pos2(main_rect.max.x, status_rect.min.y - 4.0),
+        );
+
+        let mut tracks_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("track_area")
+                .max_rect(tracks_rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        tracks::show(&mut tracks_ui, self);
+
+        let mut status_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("status_area")
+                .max_rect(status_rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        egui::Frame::default()
+            .fill(card_fill)
+            .inner_margin(6.0)
+            .rounding(4.0)
+            .show(&mut status_ui, |ui| status_bar(ui, &status, phase));
+
+        methods::show_confirm(ui.ctx(), self);
+    }
 }

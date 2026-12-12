@@ -2,9 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use windows::core::PCWSTR;
-use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
-use windows::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOVABLE};
+use super::winapi;
 
 /// 驱动器类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,7 +29,7 @@ impl DriveKind {
 /// 一个就绪的驱动器。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drive {
-    /// 盘符根目录，例如 `E:\`。
+    /// 盘符根目录，例如 E:\ 。
     pub root: PathBuf,
     /// 卷标；读取失败时为空。
     pub label: String,
@@ -52,7 +50,7 @@ fn trim_wide(buf: &[u16]) -> String {
 
 /// 枚举所有就绪的驱动器，可移动盘排在最前面。
 pub fn list_drives() -> Vec<Drive> {
-    let mask = unsafe { GetLogicalDrives() };
+    let mask = winapi::get_logical_drives();
     let mut drives = Vec::new();
     for index in 0..26u32 {
         if mask & (1 << index) == 0 {
@@ -81,9 +79,9 @@ pub fn list_drives() -> Vec<Drive> {
 /// 判断驱动器类型。
 fn drive_kind(root: &Path) -> DriveKind {
     let path = wide(&root.to_string_lossy());
-    match unsafe { GetDriveTypeW(PCWSTR(path.as_ptr())) } {
-        DRIVE_REMOVABLE => DriveKind::Removable,
-        DRIVE_FIXED => DriveKind::Fixed,
+    match unsafe { winapi::get_drive_type(path.as_ptr()) } {
+        winapi::DRIVE_REMOVABLE => DriveKind::Removable,
+        winapi::DRIVE_FIXED => DriveKind::Fixed,
         _ => DriveKind::Other,
     }
 }
@@ -93,23 +91,13 @@ pub fn volume_info(root: &Path) -> Option<(String, String)> {
     let path = wide(&root.to_string_lossy());
     let mut name = [0u16; 261];
     let mut fs_name = [0u16; 64];
-    let result = unsafe {
-        GetVolumeInformationW(
-            PCWSTR(path.as_ptr()),
-            Some(&mut name),
-            None,
-            None,
-            None,
-            Some(&mut fs_name),
-        )
-    };
-    if result.is_err() {
+    if !unsafe { winapi::get_volume_information(path.as_ptr(), &mut name, &mut fs_name) } {
         return None;
     }
     Some((trim_wide(&name), trim_wide(&fs_name)))
 }
 
-/// 取路径所在卷的根目录，例如 `E:\`；不是盘符路径时返回 None。
+/// 取路径所在卷的根目录，例如 E:\ ；不是盘符路径时返回 None。
 pub fn drive_root_of(path: &Path) -> Option<PathBuf> {
     let text = path.to_string_lossy();
     let bytes = text.as_bytes();
