@@ -77,7 +77,7 @@ FileSorter：本地桌面 GUI 应用，帮助使用 SD 卡 / U 盘在 MP3 播放
 
 ## PR & commit conventions
 
-- 从 `main` 切出特性分支，不直接推送 `main`
+- 从 `master` 切出特性分支，不直接推送 `master`（用户明确要求直推时除外）
 - 提交信息用 conventional commits：`feat:` / `fix:` / `docs:` / `refactor:` / `test:`
 - 推送后用 `gh pr create` 开 PR，CI 绿灯后合入
 - 仓库尚未配置 CI，推送前务必在本地跑通上述三条命令
